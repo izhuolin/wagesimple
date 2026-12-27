@@ -109,21 +109,21 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color.blue.opacity(0.18), Color(.systemBackground)],
-                           startPoint: .top, endPoint: .center)
+            LinearGradient(colors: [Color(red: 0.93, green: 0.96, blue: 1), Color(.systemGroupedBackground)],
+                           startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 16) {
-                    header
-                    calendarGrid
-                    summary
+                VStack(spacing: 14) {
+                    hero
+                    calendarCard
                     manualForm
                     Text(holidays.status)
                         .font(.footnote).foregroundStyle(.secondary)
-                    Text("日历联网按国务院放假安排判定（holiday-cn），法定假13天3倍、休息日2倍、平时1.5倍，点日期可改类型。联网失败时用本地缓存，再不行按周末判定。")
+                    Text("红=法定假3倍 · 蓝=休息日2倍 · 平时1.5倍，点日期记加班/请假/夜班")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
         }
         .task { await holidays.load(years: [viewYear - 1, viewYear, viewYear + 1]) }
@@ -136,6 +136,65 @@ struct ContentView: View {
         )) { item in
             editor(day: item.id)
         }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(verbatim: "\(viewYear)年\(viewMonth)月 · 日历记账")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Button { shiftMonth(-1) } label: {
+                    Image(systemName: "chevron.left").foregroundStyle(.white)
+                }
+                Button { shiftMonth(1) } label: {
+                    Image(systemName: "chevron.right").foregroundStyle(.white)
+                }
+            }
+            Text("预计实发")
+                .font(.footnote).foregroundStyle(.white.opacity(0.85))
+            Text("¥\(net, specifier: "%.2f")")
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+            HStack(spacing: 18) {
+                heroStat("基本", fixedPay)
+                heroStat("加班", otTotal)
+                heroStat("夜班", Double(nightCount) * 50)
+            }
+            Text("平时 \(otHours(.work), specifier: "%g")h×1.5 · 双休 \(otHours(.rest), specifier: "%g")h×2 · 国假 \(otHours(.legal), specifier: "%g")h×3 · 时薪 ¥\(hourly, specifier: "%.2f")")
+                .font(.caption).foregroundStyle(.white.opacity(0.85))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [Color(red: 0.16, green: 0.42, blue: 0.95),
+                                    Color(red: 0.45, green: 0.30, blue: 0.92)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 22)
+        )
+        .shadow(color: .blue.opacity(0.35), radius: 14, y: 6)
+    }
+
+    private func heroStat(_ title: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.white.opacity(0.8))
+            Text("¥\(value, specifier: "%.0f")")
+                .font(.headline).foregroundStyle(.white)
+        }
+    }
+
+    private var calendarCard: some View {
+        VStack(spacing: 10) {
+            calendarGrid
+            if leaveTotal > 0 {
+                Text("本月请假 \(leaveTotal, specifier: "%g") 天，全勤奖 ¥0")
+                    .font(.footnote).foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 22))
     }
 
     private var header: some View {
@@ -167,7 +226,7 @@ struct ContentView: View {
                 if let day {
                     dayCell(day)
                 } else {
-                    Color.clear.frame(height: 44)
+                    Color.clear.frame(height: 48)
                 }
             }
         }
@@ -191,9 +250,11 @@ struct ContentView: View {
                     }
                 }
             }
-            .frame(height: 44)
+            .frame(height: 48)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(
+                k == .legal ? Color.red.opacity(0.12) :
+                k == .rest ? Color.blue.opacity(0.10) : Color.secondary.opacity(0.06)))
         }
         .buttonStyle(.plain)
     }
@@ -234,7 +295,9 @@ struct ContentView: View {
                 moneyRow("个税（手填）", $taxManual)
             }
         }
-        .frame(height: 520)
+        .scrollDisabled(true)
+        .frame(height: 560)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
     }
 
     private func moneyRow(_ title: String, _ value: Binding<Double>) -> some View {
