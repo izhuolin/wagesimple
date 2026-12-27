@@ -85,7 +85,16 @@ final class HolidayService: ObservableObject {
     }
 
     /// 法定假13天：元旦1、春节除夕至初三4、清明1、劳动节2、端午1、中秋1、国庆3
+    private static var legalCache: [Int: Set<String>] = [:]
+
     static func legalHolidays(year: Int) -> Set<String> {
+        if let cached = legalCache[year] { return cached }
+        let result = computeLegalHolidays(year: year)
+        legalCache[year] = result
+        return result
+    }
+
+    private static func computeLegalHolidays(year: Int) -> Set<String> {
         var s: Set<String> = ["\(year)-1-1", "\(year)-5-1", "\(year)-5-2",
                               "\(year)-10-1", "\(year)-10-2", "\(year)-10-3"]
         let qingming = Int(Double(year % 100) * 0.2422 + 4.81) - (year % 100) / 4
