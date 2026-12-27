@@ -1,23 +1,43 @@
 name: Build unsigned IPA
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Build
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build (no signing)
         run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          mkdir -p Payload/WageSimple.app
-          xcrun swiftc -sdk "$SDK" -target arm64-apple-ios17.0 \
-            -parse-as-library -O \
-            Sources/WageSimple/*.swift \
-            -o Payload/WageSimple.app/WageSimple
-          cp Info.plist Payload/WageSimple.app/
-          cp icon-120.png Payload/WageSimple.app/AppIcon60x60@2x.png
-          echo -n "APPL????" > Payload/WageSimple.app/PkgInfo
-          zip -qr WageSimple-1.9.0-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+          xcodebuild -project WageSimple.xcodeproj -scheme WageSimple \
+            -sdk iphoneos -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build/DD build
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/DD/Build/Products/Release-iphoneos/WageSimple.app Payload/
+          zip -r WageSimple-unsigned.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
         with:
           name: WageSimple-unsigned-ipa
-          path: WageSimple-1.9.0-unsigned.ipa
+          path: WageSimple-unsigned.ipa
+      - name: Publish GitHub Release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          awk -v v="## ${VER}" 'index($0, "## ") == 1 { if (found) exit; if (index($0, v) == 1) found = 1 } found' CHANGELOG.md > release-notes.md
+          gh release create "${GITHUB_REF_NAME}" WageSimple-unsigned.ipa \
+            --title "算工资 ${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md
