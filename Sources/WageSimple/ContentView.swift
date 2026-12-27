@@ -48,6 +48,7 @@ struct ContentView: View {
     @State private var batchMode: Bool = false
     @State private var selectedDays: Set<Int> = []
     @State private var batchHours: Double = 3
+    @State private var batchShift: Int = 0 // 0不改 1白班 2晚班
 
     private var records: [String: DayRecord] {
         (try? JSONDecoder().decode([String: DayRecord].self, from: Data(recordsJSON.utf8))) ?? [:]
@@ -208,7 +209,13 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(selectedDays.isEmpty)
                 }
-                Text("点选多天，统一填加班小时；填 0 = 清除加班")
+                Picker("班次", selection: $batchShift) {
+                    Text("班次不改").tag(0)
+                    Text("白班").tag(1)
+                    Text("晚班").tag(2)
+                }
+                .pickerStyle(.segmented)
+                Text("点选多天，统一填加班小时和班次；加班填 0 = 清除加班，晚班自动 +¥50/天")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -220,6 +227,8 @@ struct ContentView: View {
         for day in selectedDays {
             var rec = map[key(day)] ?? DayRecord()
             rec.overtime = batchHours
+            if batchShift == 1 { rec.night = false }
+            if batchShift == 2 { rec.night = true }
             map[key(day)] = rec
         }
         save(map)
