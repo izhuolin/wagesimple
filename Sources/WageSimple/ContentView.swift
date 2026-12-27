@@ -125,7 +125,6 @@ struct ContentView: View {
                 }
                 .padding()
             }
-            }
         }
         .task { await holidays.load(years: [viewYear - 1, viewYear, viewYear + 1]) }
         .onChange(of: viewYear) { _, y in
