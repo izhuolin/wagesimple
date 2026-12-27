@@ -133,7 +133,6 @@ struct ContentView: View {
     @State private var lastDragDay: Int?
     /// 记录的内存缓存：渲染时直接读字典，不再每次重解 JSON（流畅度关键）
     @State private var recordsMap: [String: DayRecord] = [:]
-    @StateObject private var holidays = HolidayService()
     /// 当前聚焦的金额输入框（label 即唯一标识）；数字键盘没有收起键，靠它控制「完成」按钮显隐
     @FocusState private var focusedField: String?
 
@@ -383,10 +382,8 @@ struct ContentView: View {
 
     private func autoKind(year: Int, month: Int, day: Int, weekday: Int) -> DayKind {
         let k = key(year, month, day)
-        if HolidayService.legalHolidays(year: year).contains(k) { return .legal }
-        if holidays.adjustedWork.contains(k) { return .work }
-        if holidays.offDays.contains(k) { return .rest }
         if year == 2026 {
+            if Holiday2026.legal.contains(k) { return .legal }
             if Holiday2026.adjustedWork.contains(k) { return .work }
             if Holiday2026.offDays.contains(k) { return .rest }
         }
@@ -572,17 +569,7 @@ struct ContentView: View {
             if !suppressSyncMark && newSig != appliedSignature { markLocalChanged() }
         }
         .onAppear {
-            // 首次安装/数据为空时填入工资条默认值，避免加班费基数为 0 算不出钱
-            if baseSalary == 0 && otBase == 0 {
-                baseSalary = 2070; otBase = 2070
-                specialPay = 1000; perfBonusPay = 400; positionPay = 200
-                fullAttendBonus = 150; mealDeduct = 75; socialPersonal = 666.20
-            }
             if AppwriteSync.isLoggedIn { Task { await syncNow() } }
-            Task { await holidays.load(years: [viewYear - 1, viewYear, viewYear + 1]) }
-        }
-        .onChange(of: viewYear) { _, y in
-            Task { await holidays.load(years: [y - 1, y, y + 1]) }
         }
         .preferredColorScheme(appearanceMode == "light" ? .light : appearanceMode == "dark" ? .dark : nil)
     }
@@ -1095,7 +1082,7 @@ struct ContentView: View {
                     statRow("实发", "¥\(fmt(net))", emphasis: true)
                 }
             }
-            Text("日历联网按国务院放假安排自动判定（\(holidays.status)）：法定假13天3倍、休息日2倍、平时1.5倍，点日期可改类型；联网失败用本地缓存。基本工资、加班费、夜班补贴、全勤奖（整月无请假）自动算，津贴、评比、奖金、餐费、水电等其余按工资条逐项自己填。")
+            Text("日历按 2026 年官方放假安排自动判定（国办发明电〔2025〕7 号），点日期可改类型；其他年份按周末规则判定，可手动改。基本工资、加班费、夜班补贴、全勤奖（整月无请假）自动算，津贴、评比、奖金、餐费、水电等其余按工资条逐项自己填。")
                 .font(.footnote)
                 .foregroundStyle(onWallpaperSecondary)
                 .padding(.horizontal, 4)
