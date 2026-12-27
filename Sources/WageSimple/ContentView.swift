@@ -45,6 +45,9 @@ struct ContentView: View {
     @State private var viewYear: Int = Calendar.current.component(.year, from: Date())
     @State private var viewMonth: Int = Calendar.current.component(.month, from: Date())
     @State private var editingDay: Int? = nil
+    @State private var batchMode: Bool = false
+    @State private var selectedDays: Set<Int> = []
+    @State private var batchHours: Double = 3
 
     private var records: [String: DayRecord] {
         (try? JSONDecoder().decode([String: DayRecord].self, from: Data(recordsJSON.utf8))) ?? [:]
@@ -183,8 +186,50 @@ struct ContentView: View {
         }
     }
 
+    private var batchBar: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(batchMode ? "已选 \(selectedDays.count) 天" : "点日期记加班")
+                    .font(.subheadline.bold())
+                Spacer()
+                Button(batchMode ? "退出批量" : "批量编辑") {
+                    batchMode.toggle()
+                    if !batchMode { selectedDays.removeAll() }
+                }
+                .font(.subheadline)
+            }
+            if batchMode {
+                HStack(spacing: 10) {
+                    Stepper(value: $batchHours, in: 0...16, step: 0.5) {
+                        Text("加班 \(batchHours, specifier: "%g") 小时")
+                            .font(.subheadline)
+                    }
+                    Button("应用") { applyBatch() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(selectedDays.isEmpty)
+                }
+                Text("点选多天，统一填加班小时；填 0 = 清除加班")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func applyBatch() {
+        var map = records
+        for day in selectedDays {
+            var rec = map[key(day)] ?? DayRecord()
+            rec.overtime = batchHours
+            map[key(day)] = rec
+        }
+        save(map)
+        selectedDays.removeAll()
+        batchMode = false
+    }
+
     private var calendarCard: some View {
         VStack(spacing: 10) {
+            batchBar
             calendarGrid
             if leaveTotal > 0 {
                 Text("本月请假 \(leaveTotal, specifier: "%g") 天，全勤奖 ¥0")
@@ -235,7 +280,14 @@ struct ContentView: View {
     private func dayCell(_ day: Int) -> some View {
         let k = kind(day: day)
         let rec = records[key(day)]
-        return Button { editingDay = day } label: {
+        return Button {
+            if batchMode {
+                if selectedDays.contains(day) { selectedDays.remove(day) }
+                else { selectedDays.insert(day) }
+            } else {
+                editingDay = day
+            }
+        } label: {
             VStack(spacing: 2) {
                 Text("\(day)")
                     .font(.body)
@@ -252,6 +304,8 @@ struct ContentView: View {
             }
             .frame(height: 48)
             .frame(maxWidth: .infinity)
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .stroke(selectedDays.contains(day) ? Color.accentColor : Color.clear, lineWidth: 2))
             .background(RoundedRectangle(cornerRadius: 12).fill(
                 k == .legal ? Color.red.opacity(0.12) :
                 k == .rest ? Color.blue.opacity(0.10) : Color.secondary.opacity(0.06)))
