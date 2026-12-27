@@ -1,0 +1,23 @@
+name: Build unsigned IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/WageSimple.app
+          xcrun swiftc -sdk "$SDK" -target arm64-apple-ios17.0 \
+            -parse-as-library -O \
+            Sources/WageSimple/*.swift \
+            -o Payload/WageSimple.app/WageSimple
+          cp Info.plist Payload/WageSimple.app/
+          cp icon-120.png Payload/WageSimple.app/AppIcon60x60@2x.png
+          echo -n "APPL????" > Payload/WageSimple.app/PkgInfo
+          zip -qr WageSimple-1.9.0-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WageSimple-unsigned-ipa
+          path: WageSimple-1.9.0-unsigned.ipa
