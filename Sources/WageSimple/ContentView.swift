@@ -108,7 +108,10 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        ZStack {
+            LinearGradient(colors: [Color.blue.opacity(0.18), Color(.systemBackground)],
+                           startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -122,7 +125,7 @@ struct ContentView: View {
                 }
                 .padding()
             }
-            .navigationTitle("算工资")
+            }
         }
         .task { await holidays.load(years: [viewYear - 1, viewYear, viewYear + 1]) }
         .onChange(of: viewYear) { _, y in
@@ -140,7 +143,7 @@ struct ContentView: View {
         HStack {
             Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
             Spacer()
-            Text("\(viewYear)年\(viewMonth)月").font(.title3.bold())
+            Text(verbatim: "\(viewYear)年\(viewMonth)月").font(.title3.bold())
             Spacer()
             Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
         }
