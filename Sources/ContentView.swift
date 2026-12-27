@@ -572,6 +572,12 @@ struct ContentView: View {
             if !suppressSyncMark && newSig != appliedSignature { markLocalChanged() }
         }
         .onAppear {
+            // 首次安装/数据为空时填入工资条默认值，避免加班费基数为 0 算不出钱
+            if baseSalary == 0 && otBase == 0 {
+                baseSalary = 2070; otBase = 2070
+                specialPay = 1000; perfBonusPay = 400; positionPay = 200
+                fullAttendBonus = 150; mealDeduct = 75; socialPersonal = 666.20
+            }
             if AppwriteSync.isLoggedIn { Task { await syncNow() } }
             Task { await holidays.load(years: [viewYear - 1, viewYear, viewYear + 1]) }
         }
