@@ -105,6 +105,7 @@ struct ContentView: View {
     @AppStorage("socialPersonal") private var socialPersonal: Double = 0
     @AppStorage("otherDeduct") private var otherDeduct: Double = 0
     @AppStorage("taxManual") private var taxManual: Double = 0
+    @AppStorage("nightRate") private var nightRate: Double = 50
     @AppStorage("recordsJSON") private var recordsJSON: String = "{}"
 
     // 云端同步（Appwrite）：登录邮箱、本机数据最后修改/最后同步时间（毫秒）
@@ -468,7 +469,7 @@ struct ContentView: View {
         (1...daysInMonth).filter { records[key(viewYear, viewMonth, $0)]?.night == true }.count
     }
     /// 夜班补贴：¥50 / 天
-    private var nightPay: Double { Double(nightCount) * 50 }
+    private var nightPay: Double { Double(nightCount) * nightRate }
     /// 全勤奖：整月无请假自动发（标准金额可在手填页改，默认 ¥150）
     private var attendPay: Double { leaveTotal == 0 ? fullAttendBonus : 0 }
 
@@ -804,7 +805,7 @@ struct ContentView: View {
                 statRow("应出勤", "\(trimNum(dueHours)) 小时（\(workdayCount) 个工作日）")
                 statRow("请假", "\(trimNum(leaveTotal)) 小时")
                 statRow("实际出勤", "\(trimNum(actualHours)) 小时", emphasis: true)
-                statRow("夜班", "\(nightCount) 天 × ¥50 = ¥\(fmt(nightPay))")
+                statRow("夜班", "\(nightCount) 天 × ¥\(fmt(nightRate)) = ¥\(fmt(nightPay))")
             }
         }
     }
@@ -1033,9 +1034,10 @@ struct ContentView: View {
             }
             glassCard {
                 VStack(spacing: 4) {
-                    sectionHeader("夜班补贴", subtitle: "日历里标了月亮的天数 × ¥50",
+                    sectionHeader("夜班补贴", subtitle: "日历里标了月亮的天数 × 每晚补贴",
                                   trailing: "¥\(fmt(nightPay))")
                     statRow("夜班天数", "\(nightCount) 天", emphasis: true)
+                    amountRow("每晚夜班补贴", value: $nightRate)
                 }
             }
             glassCard {
@@ -1207,7 +1209,7 @@ struct ContentView: View {
                         Text("夜班").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    Text("夜班补贴 ¥50 / 天，自动计入实发；日历上会显示一个月亮标记。")
+                    Text("夜班补贴 ¥\(fmt(nightRate)) / 天，自动计入实发；日历上会显示一个月亮标记。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
