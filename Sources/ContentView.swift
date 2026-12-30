@@ -484,10 +484,17 @@ struct ContentView: View {
         if positionPay > 0 { parts.append("岗位 ¥\(fmt(positionPay))") }
         return "\(viewMonth) 月实发 · " + parts.joined(separator: " + ")
     }
+    /// 个税自动算：国家规定 3% 档，（税前收入 − 社保公积金 − 5000 起征点）× 3%，不为负
+    private var autoTax: Double {
+        let gross = fixedPay + otTotal + nightPay + specialPay + reviewPay + perfBonusPay
+            + positionPay + attendPay + otherIncome
+            - mealDeduct - utilityDeduct - otherDeduct
+        return r2(max(0, gross - socialPersonal - 5000) * 0.03)
+    }
     private var net: Double {
         r2(fixedPay + otTotal + nightPay + specialPay + reviewPay + perfBonusPay
            + positionPay + attendPay + otherIncome
-           - socialPersonal - mealDeduct - utilityDeduct - otherDeduct - taxManual)
+           - socialPersonal - mealDeduct - utilityDeduct - otherDeduct - autoTax)
     }
 
     private static let moneyFormatter: NumberFormatter = {
@@ -1064,7 +1071,7 @@ struct ContentView: View {
                     amountRow("餐费", value: $mealDeduct)
                     amountRow("水电费", value: $utilityDeduct)
                     amountRow("其他扣款", value: $otherDeduct)
-                    amountRow("个税", value: $taxManual)
+                    statRow("个税（自动 3%）", "¥\(fmt(autoTax))")
                 }
             }
             glassCard {
@@ -1084,7 +1091,7 @@ struct ContentView: View {
                     statRow("餐费", "−¥\(fmt(mealDeduct))")
                     statRow("水电费", "−¥\(fmt(utilityDeduct))")
                     statRow("其他扣款", "−¥\(fmt(otherDeduct))")
-                    statRow("个税", "−¥\(fmt(taxManual))")
+                    statRow("个税（自动 3%）", "−¥\(fmt(autoTax))")
                     Divider().padding(.vertical, 4)
                     statRow("实发", "¥\(fmt(net))", emphasis: true)
                 }
